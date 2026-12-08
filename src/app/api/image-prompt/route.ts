@@ -49,8 +49,9 @@ Respond with ONLY the prompt text — no preamble, no quotes, no markdown.`;
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: process.env.GENERATOR_MODEL || "claude-sonnet-5",
-        max_tokens: 500,
+        model: process.env.GENERATOR_MODEL || "claude-sonnet-5-5",
+        max_tokens: 700,
+        thinking: { type: "between_tools" },
         system,
         messages: [{ role: "user", content: user }],
       }),
@@ -62,7 +63,7 @@ Respond with ONLY the prompt text — no preamble, no quotes, no markdown.`;
       );
     }
     const data = await res.json();
-    const prompt: string = (data?.content?.[0]?.text ?? "").trim();
+    const prompt: string = (data?.content?.find((b: { type: string }) => b.type === "text")?.text ?? "").trim();
     if (!prompt) return NextResponse.json({ error: "Empty response" }, { status: 500 });
 
     return NextResponse.json({ prompt, recommendedSize: p.size, usage: p.usage });

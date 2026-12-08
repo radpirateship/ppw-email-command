@@ -86,8 +86,9 @@ Respond in valid JSON only:
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: process.env.GENERATOR_MODEL || "claude-sonnet-5",
-        max_tokens: 2048,
+        model: process.env.GENERATOR_MODEL || "claude-sonnet-5-5",
+        max_tokens: 2700,
+        thinking: { type: "between_tools" },
         system: SYSTEM,
         messages: [{ role: "user", content: user }],
       }),
@@ -99,7 +100,7 @@ Respond in valid JSON only:
       );
     }
     const data = await res.json();
-    const raw: string = data?.content?.[0]?.text ?? "";
+    const raw: string = data?.content?.find((b: { type: string }) => b.type === "text")?.text ?? "";
     const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
     const candidate = fenced ? fenced[1].trim() : raw;
     let parsed: { variants?: PopupVariant[] };

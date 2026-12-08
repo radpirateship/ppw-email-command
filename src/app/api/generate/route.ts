@@ -115,15 +115,16 @@ async function callClaude(system: string, user: string): Promise<string> {
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: process.env.GENERATOR_MODEL || "claude-sonnet-5",
-      max_tokens: 4096,
+      model: process.env.GENERATOR_MODEL || "claude-sonnet-5-5",
+      max_tokens: 5400,
+      thinking: { type: "between_tools" },
       system,
       messages: [{ role: "user", content: user }],
     }),
   });
   if (!res.ok) throw new Error(`Claude API error (${res.status}): ${(await res.text()).slice(0, 400)}`);
   const data = await res.json();
-  const text = data?.content?.[0]?.text;
+  const text = data?.content?.find((b: { type: string }) => b.type === "text")?.text;
   if (!text) throw new Error("No content returned from Claude API");
   return text;
 }
