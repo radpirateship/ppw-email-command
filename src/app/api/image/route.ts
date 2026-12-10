@@ -1,7 +1,8 @@
 // ============================================================================
 // PPW Command — brand image generator
 // POST /api/image  { prompt, preset?, size? }
-// Uses OpenAI gpt-image-1 when OPENAI_API_KEY is set; otherwise returns the
+// Uses OpenAI gpt-image-2.6-flare (current fast GPT Image model, Dec 2026;
+// OPENAI_IMAGE_MODEL overrides it) when OPENAI_API_KEY is set; otherwise returns the
 // fully-composed brand prompt so it can be pasted into any image tool
 // (prompt-builder fallback per the handoff).
 // ============================================================================
@@ -47,20 +48,24 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const res = await fetch("https://api.openai.com/v1/images/generations", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: "gpt-image-1",
-        prompt: fullPrompt,
-        size,
-        quality: "high",
-        n: 1,
-      }),
-    });
+    // gpt-image-1 is deprecated; gpt-image-2.6-flare is OpenAI's current fast
+    // model. If the primary model is rejected (unknown model or parameter),
+    // retry once on the older model so the feature keeps working.
+    const callOpenAI = (model: string) =>
+      fetch("https://api.openai.com/v1/images/generations", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({ model, prompt: fullPrompt, size, quality: "high", n: 1 }),
+      });
+    const primary = process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.6-flare";
+    let res = await callOpenAI(primary);
+    if (!res.ok && (res.status === 400 || res.status === 404) && primary !== "gpt-image-1") {
+      console.warn(`[image] ${primary} rejected (${res.status}); retrying with gpt-image-1`);
+      res = await callOpenAI("gpt-image-1");
+    }
     if (!res.ok) {
       return NextResponse.json(
         { error: `OpenAI error (${res.status}): ${(await res.text()).slice(0, 300)}` },
